@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asynchronous Weather Dashboard</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.15);
+            --text-primary: #ffffff;
+            --text-secondary: #b0bec5;
+            --accent: #00e676;
+            --error-bg: rgba(239, 83, 80, 0.2);
+            --error-border: #ef5350;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .dashboard {
+            width: 100%;
+            max-width: 500px;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 30px;
+            box-shadow: 0 16px 40px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            margin: 0 0 20px 0;
+            font-size: 1.75rem;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+
+        .search-form {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .search-input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--card-border);
+            padding: 14px 18px;
+            border-radius: 14px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.15);
+        }
+
+        .btn-search {
+            background: var(--accent);
+            color: #0f2027;
+            border: none;
+            padding: 0 24px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.1s ease, opacity 0.2s ease;
+        }
+
+        .btn-search:active {
+            transform: scale(0.97);
+        }
+
+        .btn-search:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-container {
+            margin: 20px 0;
+            display: none;
+        }
+
+        .error-message {
+            background: var(--error-bg);
+            border: 1px solid var(--error-border);
+            padding: 14px;
+            border-radius: 12px;
+            color: #ff8a80;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .loader {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px 0;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-left-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .weather-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .location-meta {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .city-name {
+            font-size: 2rem;
+            margin: 0;
+            font-weight: 600;
+        }
+
+        .country-name {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .main-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+
+        .temp-value {
+            font-size: 4rem;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 10px;
+        }
+
+        .weather-description {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .metric-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .metric-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-value {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        <h1>Global Weather Engine</h1>
+        
+        <form id="search-form" class="search-form">
+            <input type="text" id="search-input" class="search-input" placeholder="Enter city name..." required autocomplete="off">
+            <button type="submit" id="search-button" class="btn-search">Search</button>
+        </form>
+
+        <div id="status-layer" class="status-container"></div>
+
+        <main id="weather-layer" class="weather-content">
+            <div class="location-meta">
+                <h2 id="view-city" class="city-name">---</h2>
+                <div id="view-country" class="country-name">---</div>
+            </div>
+
+            <div class="main-display">
+                <div id="view-temp" class="temp-value">--°C</div>
+                <div id="view-condition" class="weather-description">---</div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <span class="metric-label">Humidity</span>
+                    <span id="view-humidity" class="metric-value">--%</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Wind Speed</span>
+                    <span id="view-wind" class="metric-value">-- km/h</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        /**
+         * WMO Weather Interpretation Codes (WMOCodes)
+         * Maps nested metrics values safely back into clean human terminology
+         */
+        const WMO_CODE_MAP = {
+            0: "Clear Sky",
+            1: "Mainly Clear", 2: "Partly Cloudy", 3: "Overcast",
+            45: "Fog", 48: "Depositing Rime Fog",
+            51: "Light Drizzle", 53: "Moderate Drizzle", 55: "Dense Drizzle",
+            61: "Slight Rain", 63: "Moderate Rain", 65: "Heavy Rain",
+            71: "Slight Snow", 73: "Moderate Snow", 75: "Heavy Snow",
+            80: "Slight Rain Showers", 81: "Moderate Rain Showers", 82: "Violent Rain Showers",
+            95: "Thunderstorm", 96: "Thunderstorm with Slight Hail", 99: "Thunderstorm with Heavy Hail"
+        };
+
+        class WeatherDashboard {
+            constructor() {
+                this.form = document.getElementById('search-form');
+                this.input = document.getElementById('search-input');
+                this.submitBtn = document.getElementById('search-button');
+                this.statusLayer = document.getElementById('status-layer');
+                this.weatherLayer = document.getElementById('weather-layer');
+
+                // AbortController manages and cancels overlapping asynchronous fetch requests
+                this.activeAbortController = null;
+
+                this.init();
+            }
+
+            init() {
+                this.form.addEventListener('submit', (e) => this._handleSubmit(e));
+            }
+
+            async _handleSubmit(e) {
+                e.preventDefault();
+                const targetQuery = this.input.value.trim();
+                if (!targetQuery) return;
+
+                // Cancel running instances if user re-submits values quickly
+                if (this.activeAbortController) {
+                    this.activeAbortController.abort();
+                }
+                this.activeAbortController = new AbortController();
+
+                this._uiSetLoading(true);
+
+                try {
+                    // Pipeline Execution Step 1: Resolve City String into Coordinates
+                    const locationData = await this._fetchCoordinates(targetQuery, this.activeAbortController.signal);
+                    
+                    // Pipeline Execution Step 2: Fetch Live Metrological Data Metrics
+                    const weatherData = await this._fetchWeatherData(locationData.latitude, locationData.longitude, this.activeAbortController.signal);
+                    
+                    // Pipeline Execution Step 3: Parse and Paint
+                    this._renderDashboard(locationData, weatherData);
+                } catch (error) {
+                    // Trap execution interruptions vs genuine network faults
+                    if (error.name !== 'AbortError') {
+                        this._renderError(error.message);
+                    }
+                } finally {
+                    // Keep loading active if the operation was intentionally aborted to prevent layout flickering
+                    if (!this.activeAbortController?.signal.aborted) {
+                        this._uiSetLoading(false);
+                    }
+                }
+            }
+
+            /**
+             * ASYNCHRONOUS DATA RETRIEVAL METHODS
+             */
+            async _fetchCoordinates(cityName, signal) {
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=en`;
+                
+                const response = await fetch(geoUrl, { signal });
+                
+                if (!response.ok) {
+                    throw new Error(`Geocoding server interface dropped (${response.status})`);
+                }
+
+                const data = await response.json();
+                
+                // Parse nested schema variations safely
+                if (!data.results || data.results.length === 0) {
+                    throw new Error(`Could not find a city matching "${cityName}". Check spelling.`);
+                }
+
+                // Isolate properties using Object Destructuring
+                const { name, latitude, longitude, country, admin1 } = data.results[0];
+                return { name, latitude, longitude, country, state: admin1 };
+            }
+
+            async _fetchWeatherData(lat, lon, signal) {
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`;
+                
+                const response = await fetch(weatherUrl, { signal });
+
+                if (!response.ok) {
+                    throw new Error(`Weather metrics retrieval failed (${response.status})`);
+                }
+
+                return await response.json();
+            }
+
+            /**
+             * DYNAMIC UI DOM RENDERING ARCHITECTURE
+             */
+            _renderDashboard(location, telemetry) {
+                // Destructure raw nested API parameter objects safely
+                const { current } = telemetry;
+                const { 
+                    temperature_2m: temperature, 
+                    relative_humidity_2m: humidity, 
+                    wind_speed_10m: windSpeed, 
+                    weather_code: code 
+                } = current;
+
+                // Map elements securely
+                document.getElementById('view-city').textContent = location.name;
+                document.getElementById('view-country').textContent = location.state ? `${location.state}, ${location.country}` : location.country;
+                document.getElementById('view-temp').textContent = `${Math.round(temperature)}°C`;
+                document.getElementById('view-condition').textContent = WMO_CODE_MAP[code] || "Unknown Conditions";
+                document.getElementById('view-humidity').textContent = `${humidity}%`;
+                document.getElementById('view-wind').textContent = `${windSpeed} km/h`;
+
+                // Display elements smoothly
+                this.statusLayer.style.display = 'none';
+                this.weatherLayer.style.display = 'block';
+            }
+
+            _renderError(message) {
+                this.weatherLayer.style.display = 'none';
+                this.statusLayer.innerHTML = `
+                    <div class="error-message">
+                        <span>⚠️</span>
+                        <span>${this._escapeHtml(message)}</span>
+                    </div>
+                `;
+                this.statusLayer.style.display = 'block';
+            }
+
+            _uiSetLoading(isLoading) {
+                this.submitBtn.disabled = isLoading;
+                if (isLoading) {
+                    this.weatherLayer.style.display = 'none';
+                    this.statusLayer.innerHTML = `
+                        <div class="loader">
+                            <div class="spinner"></div>
+                        </div>
+                    `;
+                    this.statusLayer.style.display = 'block';
+                }
+            }
+
+            /**
+             * SANITIZATION UTILITY
+             * Prevents cross-site script parsing vectors if processing unstructured text blocks
+             */
+            _escapeHtml(str) {
+                return str.replace(/[&<>"']/g, match => {
+                    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+                    return entities[match];
+                });
+            }
+        }
+
+        // Instantiation
+        document.addEventListener('DOMContentLoaded', () => {
+            new WeatherDashboard();
+        });
+    </script>
+</body>
+</html>
